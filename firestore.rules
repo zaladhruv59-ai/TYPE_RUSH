@@ -1,0 +1,455 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // === Global Hardened Primitives ===
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'zaladhruv59@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidCarId(carId) {
+      return carId is string && carId in ['apex-gtr', 'stratos-f10', 'valkyrie-lmp', 'zenith-gt0'];
+    }
+
+    function isValidTrackId(trackId) {
+      return trackId is string && trackId in [
+        'apex-international',
+        'modern-city',
+        'mountain-road',
+        'coastal-speedring',
+        'desert-highway',
+        'night-city'
+      ];
+    }
+
+    function isValidLeague(league) {
+      return league is string && league in ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'master', 'grandmaster'];
+    }
+
+    // === Validation Blueprints ===
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'uid', 'username', 'bio', 'selectedCarId', 'selectedTrackId',
+        'totalRaces', 'wins', 'championshipPoints', 'bestWpm',
+        'averageWpm', 'averageAccuracy', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'username', 'bio', 'countryCode', 'timezone', 'avatarColor',
+        'selectedCarId', 'selectedTrackId', 'carColors', 'carDecals', 'carWheels',
+        'carLoadout', 'equippedDashboardThemeId', 'dashboardCustomization', 'favoriteCollection',
+        'unlockedCars', 'unlockedDecals', 'completedDailyDates',
+        'totalRaces', 'onlineRaces', 'onlineWins', 'wins', 'consecutiveWins',
+        'championshipPoints', 'rankingPoints', 'league', 'demotionShield',
+        'bestWpm', 'averageWpm', 'bestAccuracy', 'averageAccuracy',
+        'accurateRacesCount', 'totalTypingTimeSec', 'newsRacesCompleted',
+        'practiceBestWpm', 'timeTrialBestSec', 'streak', 'inventory',
+        'unlockedAchievements', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.username is string && data.username.size() >= 2 && data.username.size() <= 24
+      && data.bio is string && data.bio.size() <= 160
+      && (!('countryCode' in data) || (data.countryCode is string && data.countryCode.size() <= 6))
+      && (!('timezone' in data) || (data.timezone is string && data.timezone.size() <= 64))
+      && (!('avatarColor' in data) || (data.avatarColor is string && data.avatarColor.size() <= 16))
+      && isValidCarId(data.selectedCarId)
+      && isValidTrackId(data.selectedTrackId)
+      && (!('carColors' in data) || data.carColors is map)
+      && (!('carDecals' in data) || data.carDecals is map)
+      && (!('carWheels' in data) || data.carWheels is map)
+      && (!('carLoadout' in data) || data.carLoadout is map)
+      && (!('equippedDashboardThemeId' in data) || (data.equippedDashboardThemeId is string && data.equippedDashboardThemeId.size() <= 48))
+      && (!('dashboardCustomization' in data) || data.dashboardCustomization is map)
+      && (!('favoriteCollection' in data) || (data.favoriteCollection is string && data.favoriteCollection.size() <= 48))
+      && (!('unlockedCars' in data) || (data.unlockedCars is list && data.unlockedCars.size() <= 8))
+      && (!('unlockedDecals' in data) || (data.unlockedDecals is list && data.unlockedDecals.size() <= 32))
+      && (!('completedDailyDates' in data) || (data.completedDailyDates is list && data.completedDailyDates.size() <= 366))
+      && data.totalRaces is number && data.totalRaces >= 0 && data.totalRaces <= 100000
+      && (!('onlineRaces' in data) || (data.onlineRaces is number && data.onlineRaces >= 0 && data.onlineRaces <= 100000))
+      && (!('onlineWins' in data) || (data.onlineWins is number && data.onlineWins >= 0 && data.onlineWins <= 100000))
+      && data.wins is number && data.wins >= 0 && data.wins <= 100000
+      && (!('consecutiveWins' in data) || (data.consecutiveWins is number && data.consecutiveWins >= 0 && data.consecutiveWins <= 10000))
+      && data.championshipPoints is number && data.championshipPoints >= 0 && data.championshipPoints <= 500000
+      && (!('rankingPoints' in data) || (data.rankingPoints is number && data.rankingPoints >= 0 && data.rankingPoints <= 100000))
+      && (!('league' in data) || isValidLeague(data.league))
+      && (!('demotionShield' in data) || (data.demotionShield is number && data.demotionShield >= 0 && data.demotionShield <= 10))
+      && data.bestWpm is number && data.bestWpm >= 0 && data.bestWpm <= 220
+      && data.averageWpm is number && data.averageWpm >= 0 && data.averageWpm <= 220
+      && (!('bestAccuracy' in data) || (data.bestAccuracy is number && data.bestAccuracy >= 0 && data.bestAccuracy <= 100))
+      && data.averageAccuracy is number && data.averageAccuracy >= 0 && data.averageAccuracy <= 100
+      && (!('accurateRacesCount' in data) || (data.accurateRacesCount is number && data.accurateRacesCount >= 0 && data.accurateRacesCount <= 100000))
+      && (!('totalTypingTimeSec' in data) || (data.totalTypingTimeSec is number && data.totalTypingTimeSec >= 0 && data.totalTypingTimeSec <= 10000000))
+      && (!('newsRacesCompleted' in data) || (data.newsRacesCompleted is number && data.newsRacesCompleted >= 0 && data.newsRacesCompleted <= 100000))
+      && (!('practiceBestWpm' in data) || (data.practiceBestWpm is number && data.practiceBestWpm >= 0 && data.practiceBestWpm <= 220))
+      && (!('timeTrialBestSec' in data) || (data.timeTrialBestSec is number && data.timeTrialBestSec >= 0 && data.timeTrialBestSec <= 3600))
+      && (!('streak' in data) || data.streak is map)
+      && (!('inventory' in data) || data.inventory is map)
+      && (!('unlockedAchievements' in data) || data.unlockedAchievements is map)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'friends', 'updatedAt'])
+      && data.keys().hasOnly([
+        'uid', 'email', 'friends', 'rushCoins', 'rushPoints',
+        'totalCoinsEarned', 'totalCoinsSpent', 'totalPointsEarned', 'totalPointsSpent',
+        'coinTransactions', 'rewardHistory', 'leagueHistory', 'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.email is string && data.email.size() <= 160
+      && data.friends is list && data.friends.size() <= 100
+      && (data.friends.size() == 0 || (data.friends[0] is string && data.friends[0].size() <= 24))
+      && (!('rushCoins' in data) || (data.rushCoins is number && data.rushCoins >= 0 && data.rushCoins <= 10000000))
+      && (!('rushPoints' in data) || (data.rushPoints is number && data.rushPoints >= 0 && data.rushPoints <= 10000000))
+      && (!('totalCoinsEarned' in data) || (data.totalCoinsEarned is number && data.totalCoinsEarned >= 0 && data.totalCoinsEarned <= 10000000))
+      && (!('totalCoinsSpent' in data) || (data.totalCoinsSpent is number && data.totalCoinsSpent >= 0 && data.totalCoinsSpent <= 10000000))
+      && (!('totalPointsEarned' in data) || (data.totalPointsEarned is number && data.totalPointsEarned >= 0 && data.totalPointsEarned <= 10000000))
+      && (!('totalPointsSpent' in data) || (data.totalPointsSpent is number && data.totalPointsSpent >= 0 && data.totalPointsSpent <= 10000000))
+      && (!('coinTransactions' in data) || (data.coinTransactions is list && data.coinTransactions.size() <= 100 && (data.coinTransactions.size() == 0 || data.coinTransactions[0] is map)))
+      && (!('rewardHistory' in data) || (data.rewardHistory is list && data.rewardHistory.size() <= 60 && (data.rewardHistory.size() == 0 || data.rewardHistory[0] is map)))
+      && (!('leagueHistory' in data) || (data.leagueHistory is list && data.leagueHistory.size() <= 40 && (data.leagueHistory.size() == 0 || data.leagueHistory[0] is map)))
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidRaceRecord(data) {
+      return data.keys().hasAll([
+        'ownerId', 'mode', 'trackId', 'carId', 'challengeTitle',
+        'playerPosition', 'averageWpm', 'highestWpm', 'finalAccuracy',
+        'totalRaceTimeSec', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'mode', 'trackId', 'carId', 'challengeTitle',
+        'playerPosition', 'averageWpm', 'highestWpm', 'finalAccuracy',
+        'totalRaceTimeSec', 'createdAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.mode is string && data.mode in ['ai', 'multiplayer', 'time-trial', 'championship', 'daily']
+      && isValidTrackId(data.trackId)
+      && isValidCarId(data.carId)
+      && data.challengeTitle is string && data.challengeTitle.size() >= 1 && data.challengeTitle.size() <= 160
+      && data.playerPosition is number && data.playerPosition >= 1 && data.playerPosition <= 8
+      && data.averageWpm is number && data.averageWpm >= 0 && data.averageWpm <= 220
+      && data.highestWpm is number && data.highestWpm >= 0 && data.highestWpm <= 220
+      && data.finalAccuracy is number && data.finalAccuracy >= 0 && data.finalAccuracy <= 100
+      && data.totalRaceTimeSec is number && data.totalRaceTimeSec >= 0.5 && data.totalRaceTimeSec <= 3600
+      && data.createdAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+        'uid', 'username', 'carId', 'highestWpm', 'averageWpm',
+        'highestAccuracy', 'wins', 'totalRaces', 'championshipPoints',
+        'bestPerformanceScore', 'weeklyWpm', 'monthlyWpm', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'username', 'countryCode', 'carId', 'league', 'rankingPoints',
+        'highestWpm', 'averageWpm', 'highestAccuracy', 'wins', 'onlineWins',
+        'onlineRaces', 'totalRaces', 'championshipPoints', 'bestPerformanceScore',
+        'weeklyWpm', 'weeklyRp', 'monthlyWpm', 'monthlyRp', 'currentStreak',
+        'equippedTitle', 'equippedFrameId', 'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.username is string && data.username.size() >= 2 && data.username.size() <= 24
+      && (!('countryCode' in data) || (data.countryCode is string && data.countryCode.size() <= 6))
+      && isValidCarId(data.carId)
+      && (!('league' in data) || isValidLeague(data.league))
+      && (!('rankingPoints' in data) || (data.rankingPoints is number && data.rankingPoints >= 0 && data.rankingPoints <= 100000))
+      && data.highestWpm is number && data.highestWpm >= 0 && data.highestWpm <= 220
+      && data.averageWpm is number && data.averageWpm >= 0 && data.averageWpm <= 220
+      && data.highestAccuracy is number && data.highestAccuracy >= 0 && data.highestAccuracy <= 100
+      && data.wins is number && data.wins >= 0 && data.wins <= 100000
+      && (!('onlineWins' in data) || (data.onlineWins is number && data.onlineWins >= 0 && data.onlineWins <= 100000))
+      && (!('onlineRaces' in data) || (data.onlineRaces is number && data.onlineRaces >= 0 && data.onlineRaces <= 100000))
+      && data.totalRaces is number && data.totalRaces >= 0 && data.totalRaces <= 100000
+      && data.championshipPoints is number && data.championshipPoints >= 0 && data.championshipPoints <= 500000
+      && data.bestPerformanceScore is number && data.bestPerformanceScore >= 0 && data.bestPerformanceScore <= 250
+      && data.weeklyWpm is number && data.weeklyWpm >= 0 && data.weeklyWpm <= 220
+      && (!('weeklyRp' in data) || (data.weeklyRp is number && data.weeklyRp >= 0 && data.weeklyRp <= 100000))
+      && data.monthlyWpm is number && data.monthlyWpm >= 0 && data.monthlyWpm <= 220
+      && (!('monthlyRp' in data) || (data.monthlyRp is number && data.monthlyRp >= 0 && data.monthlyRp <= 100000))
+      && (!('currentStreak' in data) || (data.currentStreak is number && data.currentStreak >= 0 && data.currentStreak <= 10000))
+      && (!('equippedTitle' in data) || (data.equippedTitle is string && data.equippedTitle.size() <= 48))
+      && (!('equippedFrameId' in data) || (data.equippedFrameId is string && data.equippedFrameId.size() <= 48))
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'message', 'active', 'createdBy', 'createdAt'])
+      && data.keys().hasOnly(['title', 'message', 'active', 'createdBy', 'createdAt'])
+      && data.title is string && data.title.size() >= 2 && data.title.size() <= 80
+      && data.message is string && data.message.size() >= 4 && data.message.size() <= 240
+      && data.active is bool
+      && isValidId(data.createdBy)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidCustomChallenge(data) {
+      return data.keys().hasAll(['title', 'text', 'category', 'difficulty', 'createdBy', 'createdAt'])
+      && data.keys().hasOnly(['title', 'text', 'category', 'difficulty', 'createdBy', 'createdAt'])
+      && data.title is string && data.title.size() >= 3 && data.title.size() <= 100
+      && data.text is string && data.text.size() >= 40 && data.text.size() <= 480
+      && data.category is string && data.category.size() >= 2 && data.category.size() <= 40
+      && data.difficulty is string && data.difficulty in ['beginner', 'intermediate', 'advanced']
+      && isValidId(data.createdBy)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['reporterId', 'targetUsername', 'reason', 'status', 'createdAt'])
+      && data.keys().hasOnly(['reporterId', 'targetUsername', 'reason', 'status', 'createdAt'])
+      && isValidId(data.reporterId)
+      && data.targetUsername is string && data.targetUsername.size() >= 2 && data.targetUsername.size() <= 24
+      && data.reason is string && data.reason.size() >= 5 && data.reason.size() <= 240
+      && data.status is string && data.status in ['open', 'resolved', 'dismissed']
+      && data.createdAt is timestamp;
+    }
+
+    // === Connection Probe (startup health check only) ===
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // === Admins Directory (read own membership; admin-only writes) ===
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow write: if false;
+    }
+
+    // === Driver Profiles (Owner & Admin Only; No PII) ===
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            incoming().totalRaces == 0
+            && incoming().wins == 0
+            && incoming().championshipPoints == 0
+            && (!('rankingPoints' in incoming()) || incoming().rankingPoints == 0)
+            && (!('league' in incoming()) || incoming().league == 'bronze')
+          )
+        );
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId) && (
+              // Action 1: Profile & Visual Garage Customization (cannot touch ranking/stats)
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'username', 'bio', 'countryCode', 'timezone', 'avatarColor',
+                'selectedCarId', 'selectedTrackId', 'carColors', 'carDecals', 'carWheels',
+                'carLoadout', 'equippedDashboardThemeId', 'dashboardCustomization',
+                'favoriteCollection', 'updatedAt'
+              ]) ||
+              // Action 2: Bounded Server-Validated Progression, Badges, Streak & Cosmetic Sync
+              (
+                incoming().totalRaces >= existing().totalRaces
+                && incoming().totalRaces <= existing().totalRaces + 5
+                && incoming().wins >= existing().wins
+                && incoming().wins <= existing().wins + 5
+                && (!('rankingPoints' in incoming()) || (!('rankingPoints' in existing()) && incoming().rankingPoints <= 150) || ('rankingPoints' in existing() && incoming().rankingPoints <= existing().rankingPoints + 150))
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'username', 'bio', 'countryCode', 'timezone', 'avatarColor',
+                  'selectedCarId', 'selectedTrackId', 'carColors', 'carDecals', 'carWheels',
+                  'carLoadout', 'equippedDashboardThemeId', 'dashboardCustomization', 'favoriteCollection',
+                  'unlockedCars', 'unlockedDecals', 'completedDailyDates',
+                  'totalRaces', 'onlineRaces', 'onlineWins', 'wins', 'consecutiveWins',
+                  'championshipPoints', 'rankingPoints', 'league', 'demotionShield',
+                  'bestWpm', 'averageWpm', 'bestAccuracy', 'averageAccuracy',
+                  'accurateRacesCount', 'totalTypingTimeSec', 'newsRacesCompleted',
+                  'practiceBestWpm', 'timeTrialBestSec', 'streak', 'inventory',
+                  'unlockedAchievements', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Isolated Owner-Only PII, Wallet & Private History Subcollection
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId) && isValidId(docId)
+          && isOwner(userId)
+          && isValidUserPrivate(incoming())
+          && incoming().uid == request.auth.uid
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              (!('rushCoins' in incoming()) || incoming().rushCoins == 0)
+              && (!('rushPoints' in incoming()) || incoming().rushPoints == 0)
+            )
+          );
+        allow update: if isValidId(userId) && isValidId(docId)
+          && isValidUserPrivate(incoming())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              isOwner(userId) && (
+                // Action 1: Private Contact / Friends Update
+                incoming().diff(existing()).affectedKeys().hasOnly(['email', 'friends', 'updatedAt']) ||
+                // Action 2: Bounded Server-Validated Wallet & Reward/League History Sync
+                (
+                  (!('rushCoins' in incoming()) || (!('rushCoins' in existing()) && incoming().rushCoins <= 2500) || ('rushCoins' in existing() && incoming().rushCoins <= existing().rushCoins + 2500))
+                  && (!('rushPoints' in incoming()) || (!('rushPoints' in existing()) && incoming().rushPoints <= 2500) || ('rushPoints' in existing() && incoming().rushPoints <= existing().rushPoints + 2500))
+                  && incoming().diff(existing()).affectedKeys().hasOnly([
+                    'email', 'friends', 'rushCoins', 'rushPoints',
+                    'totalCoinsEarned', 'totalCoinsSpent', 'totalPointsEarned', 'totalPointsSpent',
+                    'coinTransactions', 'rewardHistory', 'leagueHistory', 'updatedAt'
+                  ])
+                )
+              )
+            )
+          );
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    // === Completed Race Records (Append-Only Owner History) ===
+    match /races/{raceId} {
+      allow get: if isValidId(raceId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(raceId)
+        && isVerifiedUser()
+        && isValidRaceRecord(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(raceId) && isAdmin();
+    }
+
+    // === Verified Global Leaderboard (Public Competitive Stats Only — Zero PII) ===
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if resource.data.totalRaces >= 0;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidLeaderboardEntry(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidLeaderboardEntry(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().totalRaces >= existing().totalRaces
+            && incoming().totalRaces <= existing().totalRaces + 5
+            && incoming().wins >= existing().wins
+            && incoming().wins <= existing().wins + 5
+            && (!('rankingPoints' in incoming()) || (!('rankingPoints' in existing()) && incoming().rankingPoints <= 150) || ('rankingPoints' in existing() && incoming().rankingPoints <= existing().rankingPoints + 150))
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'username', 'countryCode', 'carId', 'league', 'rankingPoints',
+              'highestWpm', 'averageWpm', 'highestAccuracy', 'wins', 'onlineWins',
+              'onlineRaces', 'totalRaces', 'championshipPoints', 'bestPerformanceScore',
+              'weeklyWpm', 'weeklyRp', 'monthlyWpm', 'monthlyRp', 'currentStreak',
+              'equippedTitle', 'equippedFrameId', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // === Admin-Managed Game Announcements ===
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId);
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isValidId(announcementId)
+        && isAdmin()
+        && isValidAnnouncement(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(announcementId)
+        && isAdmin()
+        && isValidAnnouncement(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'message', 'active']);
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    // === Admin-Managed Custom Typing Challenges ===
+    match /customChallenges/{challengeId} {
+      allow get: if isValidId(challengeId);
+      allow list: if resource.data.difficulty in ['beginner', 'intermediate', 'advanced'];
+      allow create: if isValidId(challengeId)
+        && isAdmin()
+        && isValidCustomChallenge(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(challengeId)
+        && isAdmin()
+        && isValidCustomChallenge(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'text', 'category', 'difficulty']);
+      allow delete: if isValidId(challengeId) && isAdmin();
+    }
+
+    // === Player Moderation Reports ===
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(reportId)
+        && isVerifiedUser()
+        && isValidReport(incoming())
+        && incoming().reporterId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(reportId)
+        && isAdmin()
+        && isValidReport(incoming())
+        && existing().status == 'open'
+        && incoming().reporterId == existing().reporterId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+  }
+}

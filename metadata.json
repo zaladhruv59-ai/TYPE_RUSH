@@ -1,0 +1,6 @@
+{
+  "name": "TYPE RUSH",
+  "description": "Type Fast. Race Hard. Win the Track. A competitive 3D typing-powered racing championship.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

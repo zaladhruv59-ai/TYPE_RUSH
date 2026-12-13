@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --tr-charcoal: #17191D;
+    --tr-black: #24272C;
+    --tr-white: #FFFFFF;
+    --tr-orange: #FF6B2C;
+    --tr-muted: #A5A9B0;
+    --tr-green: #35B779;
+    --tr-danger: #E5484D;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #17191D;
+    color: #FFFFFF;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+.font-display {
+  font-family: 'Barlow Condensed', sans-serif;
+  letter-spacing: 0.02em;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-text-shadow {
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+}
+
+/* Custom subtle scrollbars for race leaderboard & news lists */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #17191D;
+}
+::-webkit-scrollbar-thumb {
+  background: #363B44;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #FF6B2C;
+}
+
+@keyframes countdownPop {
+  0% {
+    transform: scale(0.65);
+    opacity: 0;
+  }
+  40% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-countdown {
+  animation: countdownPop 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-countdown {
+    animation: none;
+  }
+}
